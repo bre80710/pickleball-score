@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>iPad 匹克球裁判無腦計分板 V13</title>
+    <style>
+        * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0; padding: 20px; background-color: #121212; color: #fff;
+            display: flex; flex-direction: column; align-items: center; height: 100vh; justify-content: space-between;
+            overflow: hidden; position: relative;
+        }
+
+        /* 初始目標分數設定遮罩 */
+        .setup-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #121212; z-index: 100; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 20px;
+        }
+        .setup-box {
+            background: #1a1a1a; border: 3px solid #444; border-radius: 24px;
+            padding: 40px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+        .setup-title { font-size: 32px; font-weight: bold; margin-bottom: 25px; color: #ffcc00; }
+        .setup-input {
+            font-size: 48px; width: 160px; text-align: center; background: #000;
+            color: #fff; border: 3px solid #666; border-radius: 16px; padding: 10px; margin-bottom: 30px;
+        }
+        .btn-start {
+            font-size: 28px; font-weight: bold; background: #2e7d32; color: white;
+            border: none; padding: 15px 60px; border-radius: 16px; cursor: pointer;
+        }
+        .btn-start:active { background: #4caf50; }
+
+        /* 比賽結束獲勝大字幕遮罩 */
+        .win-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9); z-index: 90; display: none; flex-direction: column;
+            align-items: center; justify-content: center; gap: 30px;
+        }
+        .win-banner { font-size: 72px; font-weight: 900; letter-spacing: 2px; text-align: center; }
+
+        /* 裁判說明書彈出視窗 */
+        .help-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); z-index: 110; display: none;
+            align-items: center; justify-content: center; padding: 20px;
+        }
+        .help-box {
+            background: #222; border: 3px solid #ffcc00; border-radius: 24px;
+            max-width: 650px; width: 100%; padding: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+        }
+        .help-title { font-size: 28px; font-weight: bold; color: #ffcc00; margin-bottom: 20px; text-align: center; }
+        .help-content { font-size: 18px; color: #ddd; line-height: 1.6; text-align: left; }
+        .help-content ul { padding-left: 20px; margin: 10px 0; }
+        .help-content li { margin-bottom: 12px; }
+        .highlight-text { color: #00ffcc; font-weight: bold; }
+
+        /* 主框架 */
+        .main-frame {
+            border: 4px solid #444; border-radius: 28px; padding: 25px;
+            width: 95%; max-width: 950px; height: 95vh; background: #1a1a1a;
+            display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.7);
+        }
+
+        /* 分數區 */
+        .score-section {
+            display: flex; align-items: center; justify-content: center; gap: 25px; width: 100%; flex: 1.3;
+        }
+        .score-box {
+            border: 5px solid #fff; border-radius: 32px; width: 240px; height: 100%; max-height: 320px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            position: relative; background: #000;
+        }
+        .score-box .team-label {
+            position: absolute; top: 20px; left: 25px; font-size: 32px; font-weight: bold; color: #888;
+        }
+        .score-box .num { font-size: 180px; font-weight: 900; line-height: 1; }
+        .dash { font-size: 110px; color: #444; font-weight: 300; }
+        .server-num { font-size: 210px; font-weight: 900; color: #ffcc00; width: 140px; text-align: center; line-height: 1; }
+
+        /* 顏色綁定 */
+        .color-team-a { color: #00ffcc !important; border-color: #00ffcc !important; text-shadow: 0 0 30px rgba(0,255,204,0.4); }
+        .color-team-b { color: #2196f3 !important; border-color: #2196f3 !important; text-shadow: 0 0 30px rgba(33,150,243,0.4); }
+
+        /* 中間：控制列 */
+        .control-section {
+            display: flex; flex-direction: row; width: 100%; justify-content: center; align-items: center; 
+            gap: 25px; flex: 0.8; margin: 20px 0;
+        }
+        
+        .touch-btn {
+            width: 230px; height: 150px; border-radius: 24px; border: 4px solid #555; 
+            background: linear-gradient(135deg, #2c2c2c, #1f1f1f); color: #fff; font-size: 40px; font-weight: bold;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            cursor: pointer; box-shadow: 0 12px 24px rgba(0,0,0,0.4); transition: all 0.1s;
+        }
+        .touch-btn:active { background: #444; transform: scale(0.96); border-color: #fff; }
+        .btn-sub-label { font-size: 24px; font-weight: 900; opacity: 0.9; }
+        .btn-text-a { color: #00ffcc !important; }
+        .btn-text-b { color: #2196f3 !important; }
+
+        /* 中央位置方塊 */
+        .base-indicator-court {
+            display: flex; gap: 20px; background: #000; padding: 15px 25px; border-radius: 20px; 
+            border: 2px solid #333; align-items: center; height: 150px;
+        }
+        .court-side-column { display: flex; flex-direction: column; gap: 10px; }
+        .base-slot {
+            width: 55px; height: 48px; background: #2a2a2a; border-radius: 8px; border: 2px solid #555;
+            display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; color: #666;
+            transition: all 0.2s;
+        }
+        @keyframes flash-glow {
+            0% { transform: scale(1); box-shadow: 0 0 10px #ffcc00; }
+            50% { transform: scale(1.08); box-shadow: 0 0 30px #ffcc00; }
+            100% { transform: scale(1); box-shadow: 0 0 15px #ffcc00; }
+        }
+        .base-slot.active {
+            background: #ffcc00; color: #000; border-color: #fff;
+            animation: flash-glow 0.4s ease-in-out 1; box-shadow: 0 0 20px #ffcc00;
+        }
+        .center-net-line { width: 3px; height: 110px; background: rgba(255,255,255,0.4); }
+
+        /* 下方功能鈕 */
+        .utility-section {
+            display: flex; width: 100%; justify-content: center; gap: 40px; margin-bottom: 5px; align-items: center;
+        }
+        .btn-util {
+            border: 2px solid #555; background: transparent; color: #aaa;
+            font-size: 22px; font-weight: bold; padding: 8px 35px; border-radius: 12px;
+            cursor: pointer; transition: all 0.1s;
+        }
+        .btn-util:active { background: #333; color: #fff; border-color: #fff; }
+        
+        .target-score-banner { font-size: 16px; color: #666; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="setup-overlay" id="setup-screen">
+        <div class="setup-box">
+            <div class="setup-title">🏆 設定本次比賽局分</div>
+            <input type="number" class="setup-input" id="target-input" value="11" min="1" max="99">
+            <br>
+            <div style="font-size: 16px; color: #888; margin-top: -15px; margin-bottom: 25px;">（獲勝條件：達到局分且至少需領先兩分）</div>
+            <button class="btn-start" onclick="startGame()">開始比賽</button>
+        </div>
+    </div>
+
+    <div class="win-overlay" id="win-screen">
+        <div class="win-banner" id="win-message">🎉 A 隊獲勝！ 🎉</div>
+        <div style="font-size: 32px; color: #aaa;" id="win-final-score">最終比分：11 - 9</div>
+        <button class="btn-start" style="background:#333; border:2px solid #555;" onclick="restartAll()">重新開啟新局</button>
+    </div>
+
+    <div class="help-overlay" id="help-screen" onclick="toggleHelp(false)">
+        <div class="help-box" onclick="event.stopPropagation()">
+            <div class="help-title">❓ 記分員無腦操作指南</div>
+            <div class="help-content">
+                <ul>
+                    <li><strong>核心盲操：</strong> 裁判請坐在球場側邊中線。每一球打完，眼睛看<span class="highlight-text">「左手邊半場」</span>贏了就點「左」按鈕；<span class="highlight-text">「右手邊半場」</span>贏了就點「右」按鈕。</li>
+                    <li><strong>分數防呆：</strong> 系統會自動辨識誰是發球方並加上分數，接發球方贏球時系統只會自動跳轉發球權（1發變2發 / Side Out），不增加分數。</li>
+                    <li><strong>發球指示燈：</strong> 中央的 L/R 方塊代表實際球場空間（左半場的上L/下R ｜ 右半場的上R/下L）。<span class="highlight-text">亮黃燈的位置</span>即為「當前合法的發球站位」，可用於核對場上球員是否有站錯位置。</li>
+                    <li><strong>比分順序：</strong> 上方三碼大字順序固定為：<strong>「發球方分數 — 接發球方分數 — 發球員號碼」</strong>。</li>
+                    <li><strong>按錯修正：</strong> 隨時可點擊最下方的<strong>「復原」</strong>回到上一球，所有分數與燈號會自動退回。</li>
+                </ul>
+            </div>
+            <br>
+            <button class="btn-start" style="width:100%; padding:12px;" onclick="toggleHelp(false)">我知道了，回比賽</button>
+        </div>
+    </div>
+
+    <div class="main-frame">
+        
+        <div class="score-section">
+            <div class="score-box" id="box-left">
+                <span class="team-label" id="label-left">A</span>
+                <span class="num" id="num-left">0</span>
+            </div>
+            <div class="dash">-</div>
+            <div class="score-box" id="box-right">
+                <span class="team-label" id="label-right">B</span>
+                <span class="num" id="num-right">0</span>
+            </div>
+            <div class="dash">-</div>
+            <div class="server-num" id="num-server">2</div>
+        </div>
+
+        <div class="control-section">
+            <div class="touch-btn" onclick="handleClick('Left')" id="btn-left-click">
+                <span>左</span>
+                <span class="btn-sub-label" id="btn-left-team">(A)</span>
+            </div>
+
+            <div class="base-indicator-court">
+                <div class="court-side-column">
+                    <div class="base-slot" id="slot-Left-L">L</div>
+                    <div class="base-slot" id="slot-Left-R">R</div>
+                </div>
+                <div class="center-net-line"></div>
+                <div class="court-side-column">
+                    <div class="base-slot" id="slot-Right-R">R</div>
+                    <div class="base-slot" id="slot-Right-L">L</div>
+                </div>
+            </div>
+
+            <div class="touch-btn" onclick="handleClick('Right')" id="btn-right-click">
+                <span>右</span>
+                <span class="btn-sub-label" id="btn-right-team">(B)</span>
+            </div>
+        </div>
+
+        <div class="utility-section">
+            <button class="btn-util" onclick="undo()">復原</button>
+            <div class="target-score-banner" id="target-banner">目標分數: 11 分 (至少需領先兩分)</div>
+            <div>
+                <button class="btn-util" style="margin-right:10px;" onclick="toggleHelp(true)">說明</button>
+                <button class="btn-util" onclick="resetGame()">重設</button>
+            </div>
+        </div>
+        
+    </div>
+
+    <script {nonce}>
+        let state = {
+            scoreA: 0, scoreB: 0,
+            targetScore: 11, 
+            currentServerTeam: 'A', 
+            serverNumber: 2,        
+            isFirstRallyOfGame: true,
+            currentLeftTeam: 'A', 
+            currentRightTeam: 'B'
+        };
+
+        let history = [];
+        function saveHistory() { history.push(JSON.stringify(state)); }
+        function undo() { if (history.length > 0) { state = JSON.parse(history.pop()); updateUI(); } }
+
+        function toggleHelp(show) {
+            document.getElementById('help-screen').style.display = show ? 'flex' : 'none';
+        }
+
+        function startGame() {
+            let inputVal = parseInt(document.getElementById('target-input').value);
+            if (isNaN(inputVal) || inputVal <= 0) inputVal = 11;
+            state.targetScore = inputVal;
+            // 💡 文字已修正
+            document.getElementById('target-banner').innerText = `目標分數: ${state.targetScore} 分 (至少需領先兩分)`;
+            document.getElementById('setup-screen').style.display = 'none';
+            updateUI();
+        }
+
+        function handleClick(physicalSide) {
+            saveHistory();
+            let winnerTeam = (physicalSide === 'Left') ? state.currentLeftTeam : state.currentRightTeam;
+
+            if (winnerTeam === state.currentServerTeam) {
+                if (state.currentServerTeam === 'A') state.scoreA++;
+                else state.scoreB++;
+            } else {
+                if (state.isFirstRallyOfGame) {
+                    state.currentServerTeam = 'B'; state.serverNumber = 1; state.isFirstRallyOfGame = false;
+                } else if (state.serverNumber === 1) {
+                    state.serverNumber = 2;
+                } else {
+                    state.currentServerTeam = state.currentServerTeam === 'A' ? 'B' : 'A';
+                    state.serverNumber = 1;
+                }
+            }
+            updateUI();
+            triggerFlash();
+            checkMatchOver(); 
+        }
+
+        function checkMatchOver() {
+            let t = state.targetScore; let a = state.scoreA; let b = state.scoreB;
+            if (a >= t && (a - b) >= 2) showWinScreen('A', a, b);
+            else if (b >= t && (b - a) >= 2) showWinScreen('B', a, b);
+        }
+
+        function showWinScreen(winner, finalA, finalB) {
+            const winScreen = document.getElementById('win-screen');
+            const winMessage = document.getElementById('win-message');
+            const winScore = document.getElementById('win-final-score');
+            if (winner === 'A') { winMessage.innerText = "🟢 A 隊獲勝！ 🟢"; winMessage.style.color = "#00ffcc"; }
+            else { winMessage.innerText = "🔵 B 隊獲勝！ 🔵"; winMessage.style.color = "#2196f3"; }
+            winScore.innerText = `最終比分： ${finalA} 對 ${finalB}`;
+            winScreen.style.display = 'flex';
+        }
+
+        function restartAll() {
+            document.getElementById('win-screen').style.display = 'none';
+            document.getElementById('setup-screen').style.display = 'flex';
+            history = [];
+            state = {
+                scoreA: 0, scoreB: 0, targetScore: 11, currentServerTeam: 'A', serverNumber: 2, isFirstRallyOfGame: true,
+                currentLeftTeam: 'A', currentRightTeam: 'B'
+            };
+            updateUI();
+        }
+
+        function updateUI() {
+            const boxLeft = document.getElementById('box-left');
+            const boxRight = document.getElementById('box-right');
+            const labelLeft = document.getElementById('label-left');
+            const labelRight = document.getElementById('label-right');
+            const numLeft = document.getElementById('num-left');
+            const numRight = document.getElementById('num-right');
+            const numServer = document.getElementById('num-server');
+            const btnLeftTeam = document.getElementById('btn-left-team');
+            const btnRightTeam = document.getElementById('btn-right-team');
+
+            if (state.currentServerTeam === 'A') {
+                labelLeft.innerText = "A"; numLeft.innerText = state.scoreA;
+                labelRight.innerText = "B"; numRight.innerText = state.scoreB;
+                boxLeft.className = "score-box color-team-a"; boxRight.className = "score-box color-team-b";
+            } else {
+                labelLeft.innerText = "B"; numLeft.innerText = state.scoreB;
+                labelRight.innerText = "A"; numRight.innerText = state.scoreA;
+                boxLeft.className = "score-box color-team-b"; boxRight.className = "score-box color-team-a";
+            }
+            numServer.innerText = state.serverNumber;
+
+            btnLeftTeam.innerText = `(${state.currentLeftTeam})`;
+            btnLeftTeam.className = `btn-sub-label ${state.currentLeftTeam === 'A' ? 'btn-text-a' : 'btn-text-b'}`;
+            btnRightTeam.innerText = `(${state.currentRightTeam})`;
+            btnRightTeam.className = `btn-sub-label ${state.currentRightTeam === 'A' ? 'btn-text-a' : 'btn-text-b'}`;
+
+            document.querySelectorAll('.base-slot').forEach(s => s.classList.remove('active'));
+
+            let serverPhysicalSide = (state.currentServerTeam === state.currentLeftTeam) ? 'Left' : 'Right';
+            let currentScore = state.currentServerTeam === 'A' ? state.scoreA : state.scoreB;
+            let targetZone = (currentScore % 2 === 0) ? 'R' : 'L';
+            
+            let slotId = `slot-${serverPhysicalSide}-${targetZone}`;
+            let activeSlot = document.getElementById(slotId);
+            if(activeSlot) activeSlot.classList.add('active');
+        }
+
+        function triggerFlash() {
+            const activeSlot = document.querySelector('.base-slot.active');
+            if (activeSlot) {
+                activeSlot.style.animation = 'none';
+                activeSlot.offsetHeight;
+                activeSlot.style.animation = 'flash-glow 0.4s ease-in-out 1';
+            }
+        }
+
+        function resetGame() {
+            if(confirm("確定要重設比賽嗎？分數將歸零。")) {
+                history = [];
+                state = {
+                    scoreA: 0, scoreB: 0, targetScore: state.targetScore, currentServerTeam: 'A', serverNumber: 2, isFirstRallyOfGame: true,
+                    currentLeftTeam: 'A', currentRightTeam: 'B'
+                };
+                updateUI();
+            }
+        }
+    </script>
+</body>
+</html>
